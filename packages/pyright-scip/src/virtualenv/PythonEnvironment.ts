@@ -1,8 +1,6 @@
 import * as path from 'path';
 import PythonPackage from './PythonPackage';
 
-const pathSepRegex = new RegExp(path.sep, 'g');
-
 export default class PythonEnvironment {
     /// Maps a module name (x.y.z) to an index in this.packages
     private _moduleNameToIndex: Map<string, number>;
@@ -49,9 +47,12 @@ export default class PythonEnvironment {
             for (let index = 0; index < this.packages.length; index++) {
                 const p = this.packages[index];
                 for (let file of p.files) {
+                    // Split on either separator: path.sep is a lone backslash on Windows (not a
+                    // valid RegExp source), and importlib.metadata reports files with '/'.
                     let normalized = file
                         .slice(0, file.length - path.extname(file).length)
-                        .replace(pathSepRegex, '.')
+                        .split(/[\\/]/)
+                        .join('.')
                         .toLowerCase();
 
                     if (normalized === moduleName || normalized === moduleNameWithInit) {

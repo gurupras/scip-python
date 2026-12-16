@@ -7,6 +7,7 @@ on:
 
 jobs:
   release-image:
+    if: ${{ github.repository == 'sourcegraph/scip-python' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

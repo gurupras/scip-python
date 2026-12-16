@@ -230,7 +230,7 @@ export class Indexer {
 
                 const filepath = sourceFile.getFilePath();
                 let doc = new scip.Document({
-                    relative_path: path.relative(this.getProjectRoot(), filepath),
+                    relative_path: path.relative(this.getProjectRoot(), filepath).split(path.sep).join('/'),
                 });
 
                 const parseResults = sourceFile.getParseResults();
