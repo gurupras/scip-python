@@ -1,0 +1,47 @@
+name: fork-release
+
+# Builds the scip-python fork tarball in CI and attaches it to a GitHub release, so the
+# artifact is traceable to the tagged commit. Consumers (alx python-scip) pin its sha256.
+# Tag form: v<upstream>-alx.<n>, e.g. v0.6.8-alx.2. Runs only on the fork.
+
+on:
+  push:
+    tags:
+      - 'v*-alx.*'
+
+jobs:
+  release:
+    if: ${{ github.repository == 'gurupras/scip-python' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check tag matches package version
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have=$(node -p "require('./packages/pyright-scip/package.json').version")
+          [ "$want" = "$have" ] || { echo "tag $GITHUB_REF_NAME != package version $have" >&2; exit 1; }
+      - run: npm ci
+      - run: cd packages/pyright-internal && npm ci
+      - run: cd packages/pyright-scip && npm ci
+      - name: Pack
+        run: cd packages/pyright-scip && npm pack --pack-destination "$GITHUB_WORKSPACE/dist-release"
+      - name: Checksum
+        working-directory: dist-release
+        run: sha256sum *.tgz | tee SHA256SUMS
+      - name: Smoke test the tarball
+        run: |
+          mkdir smoke && cd smoke && npm init -y >/dev/null
+          npm install --no-audit --no-fund ../dist-release/*.tgz
+          node node_modules/@sourcegraph/scip-python/index.js --version
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist-release/*.tgz dist-release/SHA256SUMS \
+            --verify-tag --title "${GITHUB_REF_NAME#v}" \
+            --notes "scip-python 0.6.8 plus Windows fixes (startup RegExp(path.sep) crash; package file paths split on both separators; document paths written with '/'). Built by CI from this tag. sha256 in SHA256SUMS."
